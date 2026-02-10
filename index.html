@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Friend - Secure Realtime</title>
+    
+    <link rel="manifest" href="data:application/json;base64,ewogICJuYW1lIjogIkZyaWVuZCIsCiAgInNob3J0X25hbWUiOiAiRnJpZW5kIiwKICAic3RhcnRfdXJsIjogIi4vIiwKICAiZGlzcGxheSI6ICJzdGFuZGFsb25lIiwKICAiYmFja2dyb3VuZF9jb2xvciI6ICIjMDAwMDAwIiwKICAidGhlbWVfY29sb3ciOiAiIzZjMjBmZSIsCiAgImljb25zIjogW3sgInNyYyI6ICJodHRwczovL2Nkbi1pY29ucy1wbmcuZmxhdGljb24uY29tLzUxMi8zMjU5LzMyNTk0NjEucG5nIiwgInNpemVzIjogIjUxMng1MTIiLCAidHlwZSI6ICJpbWFnZS9wbmciIH1dCn0=">
+
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #000; color: #fff; text-align: center; }
+        
+        #installApp { background: #6c20fe; color: #fff; border: none; padding: 15px; width: 100%; font-weight: bold; cursor: pointer; display: none; position: fixed; top: 0; z-index: 10000; }
+
+        .container { padding: 80px 20px; max-width: 450px; margin: auto; }
+        .card { background: #111; border-radius: 30px; padding: 35px; border: 1px solid #222; box-shadow: 0 10px 40px rgba(0,0,0,0.7); }
+        
+        .status-box { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 25px; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; background: #ff1744; }
+        .dot.active { background: #00e676; box-shadow: 0 0 10px #00e676; }
+
+        input { background: #1a1a1a; border: 1px solid #333; padding: 15px; border-radius: 12px; width: 100%; color: #fff; text-align: center; margin-bottom: 15px; outline: none; font-size: 16px; }
+        
+        .btn-call { background: #00e676; border: none; width: 80px; height: 80px; border-radius: 50%; font-size: 35px; cursor: pointer; box-shadow: 0 5px 20px rgba(0, 230, 118, 0.3); }
+
+        .room-list { margin-top: 40px; text-align: left; }
+        .room-card { background: #151515; padding: 20px; border-radius: 20px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #222; }
+        .connect-btn { background: #6c20fe; color: white; border: none; padding: 10px 20px; border-radius: 10px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <button id="installApp" onclick="installNow()">📥 Friend অ্যাপটি ডাউনলোড করুন</button>
+
+    <div class="container">
+        <div class="card">
+            <div class="status-box">
+                <div id="signal" class="dot"></div>
+                <span id="statText" style="color: #888;">সিস্টেম অফলাইন</span>
+            </div>
+
+            <input type="text" id="username" placeholder="রুমের নাম দিন">
+            <button class="btn-call" onclick="startSecureLive()">🎙️</button>
+            <p style="margin-top: 15px; font-size: 12px; color: #444;">পাসওয়ার্ড প্রোটেকশন একটিভ</p>
+        </div>
+
+        <div class="room-list">
+            <p style="color: #555; margin-left: 10px; margin-bottom: 15px;">লাইভ রুম (রিয়েল-টাইম):</p>
+            <div id="rooms"></div>
+        </div>
+    </div>
+
+    <audio id="audioPlayer" autoplay playsinline></audio>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyATxne5IejhbvXQ4nRAI_ggfR1LzSrx1Fo",
+            databaseURL: "https://sasta-bazaar-5a1f6-default-rtdb.firebaseio.com",
+            projectId: "sasta-bazaar-5a1f6"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database().ref("friend_secure_v11");
+
+        const peer = new Peer({ config: { 'iceServers': [{ 'urls': 'stun:stun.l.google.com:19302' }] } });
+        const player = document.getElementById("audioPlayer");
+        const CORRECT_PASS = "787648255"; // আপনার দেওয়া পাসওয়ার্ড
+
+        // ১. হোস্ট করা (পাসওয়ার্ডসহ ডেটাবেসে রাখা)
+        async function startSecureLive() {
+            const name = document.getElementById("username").value;
+            if(!name) return alert("নাম দিন");
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                peer.on('call', (call) => call.answer(stream));
+                
+                db.child(name).set({ 
+                    pId: peer.id,
+                    pass: CORRECT_PASS // পাসওয়ার্ড সেভ করা হলো
+                });
+
+                document.getElementById("signal").classList.add("active");
+                document.getElementById("statText").innerText = "আপনি লাইভ আছেন";
+                document.getElementById("statText").style.color = "#00e676";
+            } catch (err) { alert("মাইক্রোফোন পারমিশন দিন!"); }
+        }
+
+        // ২. রুম লিস্ট লোড
+        db.on("value", (snap) => {
+            const container = document.getElementById("rooms");
+            container.innerHTML = "";
+            snap.forEach((child) => {
+                container.innerHTML += `
+                    <div class="room-card">
+                        <div><b>${child.key}</b><br><small style="color:#00e676">Secure Line</small></div>
+                        <button class="connect-btn" onclick="checkPass('${child.val().pId}', '${child.val().pass}')">কানেক্ট</button>
+                    </div>`;
+            });
+        });
+
+        // ৩. পাসওয়ার্ড চেক করে কানেক্ট
+        function checkPass(pId, serverPass) {
+            const userPass = prompt("এই রুমে ঢুকতে পাসওয়ার্ড দিন:");
+            
+            if(userPass === serverPass) {
+                const call = peer.call(pId, null);
+                call.on('stream', (stream) => {
+                    player.srcObject = stream;
+                    player.play();
+                    alert("পাসওয়ার্ড সঠিক! সরাসরি কানেক্টেড।");
+                });
+            } else {
+                alert("ভুল পাসওয়ার্ড! আপনি কানেক্ট হতে পারবেন না।");
+            }
+        }
+
+        // ৪. ১০০% ডাউনলোড সিস্টেম
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('installApp').style.display = 'block';
+        });
+        async function installNow() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt = null;
+                document.getElementById('installApp').style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
